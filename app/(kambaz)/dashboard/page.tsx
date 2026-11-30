@@ -146,6 +146,84 @@ export default function Dashboard() {
           );
         })}
       </div>
+      <hr />
+      <footer className="bg-red-50 px-3 py-2 text-sm">
+        <p className="-mb-2 italic">
+          This is the final Project of NEU CS 5610-02 (6PM Mon 26Fall):{" "}
+          <span className="bold">Quizzes</span>, based on the existing Kambaz
+          platform.
+        </p>
+        <ul className="-gap-1">
+          <li>
+            Author: <span className="font-bold">Zhenming Gao</span> (w/ AI)
+          </li>
+          <li>
+            Client (on Vercel) Repo&nbsp;
+            <Link
+              href="https://github.com/notch1p/cs5610"
+              className="font-mono font-semibold text-blue-700"
+            >
+              notch1p/cs5610
+            </Link>
+          </li>
+          <li>
+            Server (on Render; MongoDB on Atlas) Repo&nbsp;
+            <Link
+              href="https://github.com/notch1p/cs5610-server"
+              className="font-mono font-semibold text-blue-700"
+            >
+              notch1p/cs5610-server
+            </Link>
+          </li>
+          <li>
+            For design notes see&nbsp;
+            <Link
+              className="font-mono font-semibold text-blue-700"
+              href="https://github.com/notch1p/cs5610-server/tree/master/docs"
+            >
+              docs/*.md
+            </Link>
+            &nbsp;in the Server Repo above.
+            <ol className="-gap-1">
+              <span className="font-bold">TL;DR</span> apart from the base
+              requirements (that I refined much), additionally we implemented:
+              <li>
+                <span className="font-bold">Manual Grading</span>: Instructors
+                are allowed to override/regrade questions and provide
+                per-question feedbacks that the test taker can see. All
+                persistent in the database.
+              </li>
+              <li>
+                <span className="font-bold">Open-ended Questions</span>: This
+                type of question requires manual grading from (1). Textbox with{" "}
+                <span className="font-mono">react-quill</span>.
+              </li>
+              <li>
+                <span className="font-bold">
+                  AI-Assisted Quiz Generation & Grading
+                </span>
+                : We hooked up DeepSeek (since I&apos;m broke) so that faculties
+                (and admins) can use AI to refine questions as well as using it
+                to automatically grade a student&apos;s answer. They may
+                customize the instruction/prompt (e.g. providing grading
+                criteria & additional info) before calling it.
+              </li>
+            </ol>
+          </li>
+          <li className="font-bold">
+            Signin for the full experience (Premade ones from the account
+            database in Chapter 3)
+          </li>
+          <ul className="-gap-1">
+            <li className="font-mono">
+              Student Example: iron_man (Password: stark123)
+            </li>
+            <li className="font-mono">
+              Faculty & Admin Example: nick_fury (Password: fury123)
+            </li>
+          </ul>
+        </ul>
+      </footer>
     </div>
   );
 }
