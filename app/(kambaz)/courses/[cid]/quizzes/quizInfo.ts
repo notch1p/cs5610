@@ -29,7 +29,12 @@ export const QUESTION_TYPES: Record<QuestionType, string> = {
   MULTIPLE_CHOICE: "Multiple choice",
   TRUE_FALSE: "True/False",
   FILL_IN_BLANK: "Fill in the blank",
+  OPEN_ENDED: "Open-ended",
 };
+// The server keeps at most this many characters of an open-ended answer's
+// HTML, and of a question's grading notes.
+export const MAX_ANSWER_HTML = 20_000;
+export const MAX_GRADING_NOTES = 10_000;
 
 // ADMIN counts as FACULTY for quizzes.
 export const isFacultyRole = (role?: string) =>
@@ -92,6 +97,13 @@ export function compareQuizzes(key: SortKey) {
     return x === y ? 0 : x < y ? -1 : 1;
   };
 }
+
+export const personName = (
+  user?: { firstName?: string; lastName?: string; username?: string } | null,
+) =>
+  [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+  user?.username ||
+  "Unknown student";
 
 export const isStatus = (e: unknown, status: number) =>
   axios.isAxiosError(e) && e.response?.status === status;

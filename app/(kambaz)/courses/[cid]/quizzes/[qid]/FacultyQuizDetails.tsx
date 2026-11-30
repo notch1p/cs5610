@@ -5,12 +5,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as client from "../client";
 import { errorMessage } from "../quizInfo";
-import type { Question, Quiz } from "../types";
+import type { GradingRow, Question, Quiz } from "../types";
 import QuizDetailsForm from "./QuizDetailsForm";
 import QuestionList from "./QuestionList";
+import GradingList from "./GradingList";
 import { newQuestion, tidyQuestion } from "./QuestionEditor";
 
-const TABS = { details: "Details", questions: "Questions" } as const;
+const TABS = {
+  details: "Details",
+  questions: "Questions",
+  grading: "Grading",
+} as const;
 type Tab = keyof typeof TABS;
 
 const totalPoints = (questions: Question[]) =>
@@ -28,11 +33,18 @@ export default function FacultyQuizDetails({
   qid: string;
 }) {
   const router = useRouter();
-  // "+ Quiz" opens the new quiz straight in edit mode.
-  const editOnLoad = useSearchParams().get("edit") === "1";
+  const params = useSearchParams();
+  // "+ Quiz" opens the new quiz straight in edit mode, and the grading page
+  // links back with ?tab=grading.
+  const editOnLoad = params.get("edit") === "1";
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("details");
+  const [tab, setTab] = useState<Tab>(
+    params.get("tab") === "grading" ? "grading" : "details",
+  );
+  // Loaded with the quiz, so the Grading tab can show how many need grading.
+  const [rows, setRows] = useState<GradingRow[] | null>(null);
+  const [gradingError, setGradingError] = useState("");
   // While editing, both tabs work on one draft of the whole quiz. Questions
   // open in their editors keep their not-yet-accepted changes in `open`, and
   // `fresh` lists new questions that haven't been accepted even once.
@@ -41,7 +53,15 @@ export default function FacultyQuizDetails({
   const [fresh, setFresh] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  // Whether the server has AI help set up; its buttons only show if so.
+  const [aiEnabled, setAiEnabled] = useState(false);
 
+  useEffect(() => {
+    client
+      .findAiStatus()
+      .then((status) => setAiEnabled(status.enabled))
+      .catch(() => setAiEnabled(false));
+  }, []);
   useEffect(() => {
     client
       .findQuiz<Quiz>(qid)
@@ -51,11 +71,25 @@ export default function FacultyQuizDetails({
       })
       .catch((e) => setError(errorMessage(e, "Couldn't load the quiz.")));
   }, [qid, editOnLoad]);
+  useEffect(() => {
+    client
+      .findGradingRows(qid)
+      .then(setRows)
+      .catch((e) =>
+        setGradingError(errorMessage(e, "Couldn't load the grading list.")),
+      );
+  }, [qid]);
 
   if (error) return <p className="text-red-700">{error}</p>;
   if (!quiz) return null;
   const editing = draft !== null;
   const shown = draft ?? quiz;
+  // Grading isn't part of editing the quiz, so its tab hides meanwhile.
+  const tabs = (Object.keys(TABS) as Tab[]).filter(
+    (key) => !(editing && key === "grading"),
+  );
+  const shownTab = tabs.includes(tab) ? tab : "details";
+  const toGrade = rows?.filter((row) => row.attempt?.needsGrading).length ?? 0;
   const backToList = () => router.push(`/courses/${cid}/quizzes`);
 
   const startEditing = () => {
@@ -189,25 +223,28 @@ export default function FacultyQuizDetails({
         role="tablist"
         className="mb-4 flex gap-1 border-b border-neutral-300"
       >
-        {(Object.keys(TABS) as Tab[]).map((key) => (
+        {tabs.map((key) => (
           <button
             key={key}
             type="button"
             role="tab"
             id={`wd-quiz-${key}-tab`}
-            aria-selected={tab === key}
+            aria-selected={shownTab === key}
             onClick={() => setTab(key)}
             className={`-mb-px rounded-t border px-4 py-2 text-sm ${
-              tab === key
+              shownTab === key
                 ? "border-neutral-300 border-b-white bg-white font-semibold"
                 : "border-transparent bg-transparent text-red-700"
             }`}
           >
             {TABS[key]}
+            {key === "grading" && toGrade > 0 && ` (${toGrade})`}
           </button>
         ))}
       </div>
-      {tab === "details" ? (
+      {shownTab === "grading" ? (
+        <GradingList cid={cid} qid={qid} rows={rows} error={gradingError} />
+      ) : shownTab === "details" ? (
         <QuizDetailsForm
           quiz={{ ...shown, points: totalPoints(shown.questions) }}
           editing={editing}
@@ -228,6 +265,12 @@ export default function FacultyQuizDetails({
             onSaveAction={acceptQuestion}
             onCancelAction={cancelQuestion}
             onDeleteAction={deleteQuestion}
+            onImproveAction={
+              aiEnabled
+                ? (question, instructions) =>
+                    client.improveQuestion(qid, question, instructions)
+                : undefined
+            }
           />
           {editing && (
             <div className="mt-4 flex justify-end gap-2 border-t border-neutral-300 pt-3">

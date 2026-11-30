@@ -3,7 +3,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import SafeHtml from "../SafeHtml";
-import { errorMessage } from "../quizInfo";
+import RichText from "../RichText";
+import { errorMessage, MAX_ANSWER_HTML } from "../quizInfo";
 import type {
   Answer,
   AttemptResult,
@@ -169,8 +170,9 @@ export default function QuizTaker({
     );
   }
 
-  // Picking an option is an answer in itself, and typed answers count when the
-  // student leaves the box. One question at a time saves on moving instead.
+  // Picking an option is an answer in itself, and typed answers (a blank, or
+  // an open-ended answer's editor) count when the student leaves the box. One
+  // question at a time saves on moving instead.
   const choose = (id: string, answer: Answer) => {
     setAnswers((a) => ({ ...a, [id]: answer }));
     if (!oneQuestionAtATime) void save([{ question: id, answer }]);
@@ -392,6 +394,29 @@ function QuestionCard({
             className="w-full max-w-md rounded border border-neutral-300 px-2 py-1"
           />
         )}
+        {q.type === "OPEN_ENDED" &&
+          (locked ? (
+            <SafeHtml
+              html={typeof value === "string" ? value : ""}
+              className="wd-open-answer rounded border border-neutral-300 bg-neutral-50 px-3 py-2"
+            />
+          ) : (
+            <>
+              <RichText
+                value={typeof value === "string" ? value : ""}
+                readOnly={disabled}
+                placeholder="Your answer"
+                onChangeAction={onType}
+                onBlurAction={onLeave}
+              />
+              {typeof value === "string" && value.length > MAX_ANSWER_HTML && (
+                <p className="m-0 text-sm text-amber-700">
+                  This answer is too long to be saved in full, and the end will
+                  be cut off. Shorten it.
+                </p>
+              )}
+            </>
+          ))}
       </fieldset>
     </div>
   );

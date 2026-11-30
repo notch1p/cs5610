@@ -56,6 +56,25 @@ export default function QuestionPreview({
   );
 }
 
+// An open-ended question's grading notes, for faculty. Nothing when blank.
+export function GradingNotes({
+  notes,
+  className = "",
+}: {
+  notes?: string;
+  className?: string;
+}) {
+  if (!notes) return null;
+  return (
+    <div
+      className={`rounded border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm ${className}`}
+    >
+      <div className="font-semibold">Grading notes</div>
+      <p className="m-0 whitespace-pre-wrap">{notes}</p>
+    </div>
+  );
+}
+
 function Answers({ question }: { question: Question }) {
   const row = (key: string, correct: boolean, text: string) => (
     <li
@@ -81,6 +100,16 @@ function Answers({ question }: { question: Question }) {
         {row("true", question.correctAnswer === true, "True")}
         {row("false", question.correctAnswer === false, "False")}
       </ul>
+    );
+  }
+  if (question.type === "OPEN_ENDED") {
+    return (
+      <div className="text-sm">
+        <p className="m-0 text-neutral-600">
+          Students write their answer; you grade it by hand.
+        </p>
+        <GradingNotes notes={question.gradingNotes} className="mt-2" />
+      </div>
     );
   }
   return (

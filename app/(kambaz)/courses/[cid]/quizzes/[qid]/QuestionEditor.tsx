@@ -2,8 +2,14 @@
 
 import { FaPlus, FaTrash } from "react-icons/fa";
 import RichText from "../RichText";
-import { QUESTION_TYPES } from "../quizInfo";
-import type { Choice, Question, QuestionType } from "../types";
+import { MAX_GRADING_NOTES, QUESTION_TYPES } from "../quizInfo";
+import type {
+  Choice,
+  Question,
+  QuestionProposal,
+  QuestionType,
+} from "../types";
+import AiImprove from "./AiImprove";
 
 const input = "w-full rounded border border-neutral-300 px-2 py-1";
 const iconButton =
@@ -18,6 +24,8 @@ const HINTS: Record<QuestionType, string> = {
     "Enter the question, then select whether True or False is correct.",
   FILL_IN_BLANK:
     "Enter the question, then every answer that counts as correct. Students type their answer into a blank.",
+  OPEN_ENDED:
+    "Enter the question. Students write their answer in a rich text editor, and you grade it by hand.",
 };
 
 const newChoice = (correct = false): Choice => ({
@@ -58,12 +66,15 @@ export const newQuestion = (): Question =>
     "MULTIPLE_CHOICE",
   );
 
-// A question as kept once its edits are accepted: blank possible answers go.
+// A question as kept once its edits are accepted: blank possible answers and
+// blank grading notes go.
 export const tidyQuestion = (question: Question): Question => ({
   ...question,
   possibleAnswers: question.possibleAnswers.filter((a) => a.trim()),
+  gradingNotes: question.gradingNotes?.trim() || undefined,
 });
 
+// onImproveAction is given when AI help is available.
 export default function QuestionEditor({
   number,
   question: q,
@@ -71,6 +82,7 @@ export default function QuestionEditor({
   onChangeAction: onChange,
   onSaveAction: onSave,
   onCancelAction: onCancel,
+  onImproveAction,
 }: {
   number: number;
   question: Question;
@@ -78,6 +90,10 @@ export default function QuestionEditor({
   onChangeAction: (question: Question) => void;
   onSaveAction: () => void;
   onCancelAction: () => void;
+  onImproveAction?: (
+    question: Question,
+    instructions: string,
+  ) => Promise<QuestionProposal>;
 }) {
   const setChoice = (id: string, text: string) =>
     onChange({
@@ -147,6 +163,14 @@ export default function QuestionEditor({
       </div>
       <div className="space-y-3 p-3">
         <p className="m-0 text-sm text-neutral-600">{HINTS[q.type]}</p>
+        {onImproveAction && (
+          <AiImprove
+            number={number}
+            question={q}
+            onImproveAction={onImproveAction}
+            onUseAction={onChange}
+          />
+        )}
         <div>
           <span className="mb-1 block font-semibold">Question</span>
           <RichText
@@ -154,115 +178,149 @@ export default function QuestionEditor({
             onChangeAction={(question) => onChange({ ...q, question })}
           />
         </div>
-        <div>
-          <span className="mb-1 block font-semibold">Answers</span>
-          {q.type === "MULTIPLE_CHOICE" && (
-            <>
-              <ul className="m-0 list-none space-y-2 p-0">
-                {q.choices.map((c, i) => (
-                  <li key={c._id} className="flex items-start gap-2">
+        {q.type === "OPEN_ENDED" && (
+          <div>
+            <label
+              htmlFor={`grading-notes-${q._id}`}
+              className="mb-1 block font-semibold"
+            >
+              Grading notes{" "}
+              <span className="font-normal text-neutral-600">
+                (optional; students never see them)
+              </span>
+            </label>
+            <textarea
+              id={`grading-notes-${q._id}`}
+              rows={4}
+              maxLength={MAX_GRADING_NOTES}
+              value={q.gradingNotes ?? ""}
+              placeholder="A rubric, a reference answer, or what to look for"
+              onChange={(e) => onChange({ ...q, gradingNotes: e.target.value })}
+              className={input}
+            />
+            <p className="m-0 text-sm text-neutral-600">
+              You can refine these after students answer. Unlike other changes,
+              that doesn&apos;t drop their attempts.
+            </p>
+          </div>
+        )}
+        {q.type !== "OPEN_ENDED" && (
+          <div>
+            <span className="mb-1 block font-semibold">Answers</span>
+            {q.type === "MULTIPLE_CHOICE" && (
+              <>
+                <ul className="m-0 list-none space-y-2 p-0">
+                  {q.choices.map((c, i) => (
+                    <li key={c._id} className="flex items-start gap-2">
+                      <input
+                        type="radio"
+                        name={`correct-${q._id}`}
+                        checked={!!c.correct}
+                        onChange={() => markCorrect(c._id)}
+                        aria-label={`Choice ${i + 1} is correct`}
+                        className="mt-2"
+                      />
+                      <textarea
+                        rows={2}
+                        value={c.text}
+                        placeholder={`Choice ${i + 1}`}
+                        onChange={(e) => setChoice(c._id, e.target.value)}
+                        className={`${input} ${c.correct ? "border-green-600" : ""}`}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove choice ${i + 1}`}
+                        onClick={() => removeChoice(c._id)}
+                        className={`${iconButton} mt-1`}
+                      >
+                        <FaTrash />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...q,
+                      choices: [
+                        ...q.choices,
+                        newChoice(q.choices.length === 0),
+                      ],
+                    })
+                  }
+                  className={addButton}
+                >
+                  <FaPlus /> Add Another Answer
+                </button>
+              </>
+            )}
+            {q.type === "TRUE_FALSE" && (
+              <div className="flex gap-6">
+                {[true, false].map((value) => (
+                  <label
+                    key={String(value)}
+                    className="flex items-center gap-2"
+                  >
                     <input
                       type="radio"
-                      name={`correct-${q._id}`}
-                      checked={!!c.correct}
-                      onChange={() => markCorrect(c._id)}
-                      aria-label={`Choice ${i + 1} is correct`}
-                      className="mt-2"
+                      name={`true-false-${q._id}`}
+                      checked={q.correctAnswer === value}
+                      onChange={() => onChange({ ...q, correctAnswer: value })}
                     />
-                    <textarea
-                      rows={2}
-                      value={c.text}
-                      placeholder={`Choice ${i + 1}`}
-                      onChange={(e) => setChoice(c._id, e.target.value)}
-                      className={`${input} ${c.correct ? "border-green-600" : ""}`}
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove choice ${i + 1}`}
-                      onClick={() => removeChoice(c._id)}
-                      className={`${iconButton} mt-1`}
-                    >
-                      <FaTrash />
-                    </button>
-                  </li>
+                    {value ? "True" : "False"}
+                  </label>
                 ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...q,
-                    choices: [...q.choices, newChoice(q.choices.length === 0)],
-                  })
-                }
-                className={addButton}
-              >
-                <FaPlus /> Add Another Answer
-              </button>
-            </>
-          )}
-          {q.type === "TRUE_FALSE" && (
-            <div className="flex gap-6">
-              {[true, false].map((value) => (
-                <label key={String(value)} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name={`true-false-${q._id}`}
-                    checked={q.correctAnswer === value}
-                    onChange={() => onChange({ ...q, correctAnswer: value })}
-                  />
-                  {value ? "True" : "False"}
-                </label>
-              ))}
-            </div>
-          )}
-          {q.type === "FILL_IN_BLANK" && (
-            <>
-              <ul className="m-0 list-none space-y-2 p-0">
-                {q.possibleAnswers.map((answer, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <input
-                      value={answer}
-                      placeholder={`Possible answer ${i + 1}`}
-                      onChange={(e) => setAnswer(i, e.target.value)}
-                      className={input}
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove possible answer ${i + 1}`}
-                      onClick={() => removeAnswer(i)}
-                      className={iconButton}
-                    >
-                      <FaTrash />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...q,
-                    possibleAnswers: [...q.possibleAnswers, ""],
-                  })
-                }
-                className={addButton}
-              >
-                <FaPlus /> Add Another Answer
-              </button>
-              <label className="mt-2 flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={q.caseSensitive}
-                  onChange={(e) =>
-                    onChange({ ...q, caseSensitive: e.target.checked })
+              </div>
+            )}
+            {q.type === "FILL_IN_BLANK" && (
+              <>
+                <ul className="m-0 list-none space-y-2 p-0">
+                  {q.possibleAnswers.map((answer, i) => (
+                    <li key={i} className="flex items-center gap-2">
+                      <input
+                        value={answer}
+                        placeholder={`Possible answer ${i + 1}`}
+                        onChange={(e) => setAnswer(i, e.target.value)}
+                        className={input}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove possible answer ${i + 1}`}
+                        onClick={() => removeAnswer(i)}
+                        className={iconButton}
+                      >
+                        <FaTrash />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...q,
+                      possibleAnswers: [...q.possibleAnswers, ""],
+                    })
                   }
-                />
-                Case-sensitive
-              </label>
-            </>
-          )}
-        </div>
+                  className={addButton}
+                >
+                  <FaPlus /> Add Another Answer
+                </button>
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={q.caseSensitive}
+                    onChange={(e) =>
+                      onChange({ ...q, caseSensitive: e.target.checked })
+                    }
+                  />
+                  Case-sensitive
+                </label>
+              </>
+            )}
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <button
             type="button"

@@ -1,12 +1,13 @@
 "use client";
 
 import { FaPlus } from "react-icons/fa";
-import type { Question } from "../types";
+import type { Question, QuestionProposal } from "../types";
 import QuestionEditor from "./QuestionEditor";
 import QuestionPreview from "./QuestionPreview";
 
 // The Questions tab. While editing, each question is either previewed (with
 // Edit and Delete) or open in its editor; `open` holds the open ones' edits.
+// onImproveAction is given when AI help is available.
 export default function QuestionList({
   questions,
   editing,
@@ -18,6 +19,7 @@ export default function QuestionList({
   onSaveAction,
   onCancelAction,
   onDeleteAction,
+  onImproveAction,
 }: {
   questions: Question[];
   editing: boolean;
@@ -29,6 +31,10 @@ export default function QuestionList({
   onSaveAction: (id: string) => void;
   onCancelAction: (id: string) => void;
   onDeleteAction: (id: string) => void;
+  onImproveAction?: (
+    question: Question,
+    instructions: string,
+  ) => Promise<QuestionProposal>;
 }) {
   const total = questions.reduce((sum, q) => sum + (q.points || 0), 0);
   return (
@@ -53,6 +59,7 @@ export default function QuestionList({
                 onChangeAction={onChangeAction}
                 onSaveAction={() => onSaveAction(question._id)}
                 onCancelAction={() => onCancelAction(question._id)}
+                onImproveAction={onImproveAction}
               />
             ) : (
               <QuestionPreview

@@ -108,21 +108,31 @@ export default function StudentQuizDetails({
           <div>
             {last.score !== undefined
               ? `Score: ${last.score} / ${last.maxScore}`
-              : "Submitted"}{" "}
+              : "Submitted"}
+            {last.needsGrading
+              ? " (some questions are still being graded)"
+              : ""}{" "}
             · {formatDateTime(last.submittedAt)}
           </div>
-          {last.dropped ? (
+          {last.reviewable ? (
+            <>
+              {last.dropped && (
+                <div className="text-sm text-neutral-600">
+                  This quiz has changed since this attempt.
+                </div>
+              )}
+              <Link
+                href={`${base}/review`}
+                id="wd-quiz-view-attempt"
+                className="text-red-700"
+              >
+                View attempt
+              </Link>
+            </>
+          ) : (
             <div className="text-neutral-600">
               Quiz edited: attempts dropped.
             </div>
-          ) : (
-            <Link
-              href={`${base}/review`}
-              id="wd-quiz-view-attempt"
-              className="text-red-700"
-            >
-              View attempt
-            </Link>
           )}
         </div>
       )}

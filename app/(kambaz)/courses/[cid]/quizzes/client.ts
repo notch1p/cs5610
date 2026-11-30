@@ -1,8 +1,15 @@
 import axios from "axios";
 import type {
+  AiStatus,
   AttemptInProgress,
   AttemptResult,
   AttemptStatus,
+  Grade,
+  GradeSuggestion,
+  GradingAttempt,
+  GradingRow,
+  Question,
+  QuestionProposal,
   Quiz,
   SavedAnswer,
   StudentQuiz,
@@ -12,6 +19,7 @@ const api = axios.create({ withCredentials: true });
 const HTTP_SERVER = process.env.NEXT_PUBLIC_HTTP_SERVER;
 const COURSES_API = `${HTTP_SERVER}/api/courses`;
 const QUIZZES_API = `${HTTP_SERVER}/api/quizzes`;
+const AI_API = `${HTTP_SERVER}/api/ai`;
 
 // Faculty get Quiz objects; students get StudentQuiz objects.
 export const findQuizzesForCourse = async (
@@ -77,8 +85,55 @@ export const previewQuiz = async (
   answers: SavedAnswer[],
 ): Promise<AttemptResult> =>
   (await api.post(`${QUIZZES_API}/${quizId}/preview`, { answers })).data;
+// Faculty grading.
+export const findGradingRows = async (quizId: string): Promise<GradingRow[]> =>
+  (await api.get(`${QUIZZES_API}/${quizId}/grading`)).data;
+export const findAttemptForGrading = async (
+  quizId: string,
+  attemptId: string,
+): Promise<GradingAttempt> =>
+  (await api.get(`${QUIZZES_API}/${quizId}/attempts/${attemptId}`)).data;
+export const saveGrades = async (
+  quizId: string,
+  attemptId: string,
+  grades: Grade[],
+): Promise<GradingAttempt> =>
+  (
+    await api.put(`${QUIZZES_API}/${quizId}/attempts/${attemptId}/grades`, {
+      grades,
+    })
+  ).data;
 // The last submitted attempt, or null when there's none.
 export const findLastAttempt = async (
   quizId: string,
 ): Promise<AttemptResult | null> =>
   (await api.get(`${QUIZZES_API}/${quizId}/attempts/last`)).data;
+
+// AI help for faculty. The calls take a few seconds, and save nothing.
+export const findAiStatus = async (): Promise<AiStatus> =>
+  (await api.get(`${AI_API}/status`)).data;
+// A proposed version of the editor's working copy of a question.
+export const improveQuestion = async (
+  quizId: string,
+  question: Question,
+  instructions: string,
+): Promise<QuestionProposal> =>
+  (
+    await api.post(`${QUIZZES_API}/${quizId}/ai/improve`, {
+      question,
+      instructions,
+    })
+  ).data.question;
+// Suggested points and feedback for one question of a submitted attempt.
+export const suggestGrade = async (
+  quizId: string,
+  attemptId: string,
+  questionId: string,
+  instructions: string,
+): Promise<GradeSuggestion> =>
+  (
+    await api.post(`${QUIZZES_API}/${quizId}/attempts/${attemptId}/ai/grade`, {
+      question: questionId,
+      instructions,
+    })
+  ).data;

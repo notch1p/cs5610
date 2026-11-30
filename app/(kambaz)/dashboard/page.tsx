@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import CourseCard from "./CourseCard";
 import CourseEditor from "./CourseEditor";
 import { emptyCourse, type Course } from "../store/coursesStore";
@@ -93,6 +94,20 @@ export default function Dashboard() {
           )}
         </span>
       </h2>
+      {!currentUser && (
+        <p
+          id="wd-dashboard-guest-notice"
+          className="rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm"
+        >
+          You&apos;re browsing as a guest, so these are all the published
+          courses.{" "}
+          <Link href="/account/signin" className="font-semibold text-blue-700">
+            Sign in
+          </Link>{" "}
+          to see the courses you&apos;re enrolled in or, if you&apos;re faculty,
+          to manage and edit your courses.
+        </p>
+      )}
       {editor && (
         <CourseEditor
           dialogTitle={editor.isNew ? "Add Course" : "Edit Course"}

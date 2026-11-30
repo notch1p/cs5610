@@ -1,5 +1,6 @@
 "use client";
 
+import type { FocusEvent, MouseEvent } from "react";
 import dynamic from "next/dynamic";
 import "react-quill-new/dist/quill.snow.css";
 
@@ -32,21 +33,46 @@ const FORMATS = [
   "link",
 ];
 
-// A WYSIWYG editor that reports its content as HTML.
+// A WYSIWYG editor that reports its content as HTML. onBlurAction runs when
+// focus leaves the editor for something outside it; using its toolbar or its
+// link box doesn't count.
 export default function RichText({
   id,
   value,
+  readOnly = false,
+  placeholder,
   onChangeAction: onChange,
+  onBlurAction: onBlur,
 }: {
   id?: string;
   value: string;
+  readOnly?: boolean;
+  placeholder?: string;
   onChangeAction: (html: string) => void;
+  onBlurAction?: () => void;
 }) {
+  // A toolbar button would otherwise take focus from the text while it's
+  // clicked, which looks like leaving the editor. Quill puts focus back itself.
+  const keepFocus = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Element && e.target.closest(".ql-toolbar")) {
+      e.preventDefault();
+    }
+  };
+  const leave = (e: FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) onBlur?.();
+  };
   return (
-    <div id={id} className="wd-rich-text">
+    <div
+      id={id}
+      className="wd-rich-text"
+      onMouseDown={keepFocus}
+      onBlur={leave}
+    >
       <ReactQuill
         theme="snow"
         value={value}
+        readOnly={readOnly}
+        placeholder={placeholder}
         modules={MODULES}
         formats={FORMATS}
         onChange={(html, _delta, _source, editor) =>

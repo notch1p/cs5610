@@ -1,6 +1,7 @@
 // Shapes of the quiz API's responses. See kambaz-server/docs/quizzes.md.
 
-export type QuestionType = "MULTIPLE_CHOICE" | "TRUE_FALSE" | "FILL_IN_BLANK";
+export type QuestionType =
+  "MULTIPLE_CHOICE" | "TRUE_FALSE" | "FILL_IN_BLANK" | "OPEN_ENDED";
 export type QuizType =
   "GRADED_QUIZ" | "PRACTICE_QUIZ" | "GRADED_SURVEY" | "UNGRADED_SURVEY";
 export type AssignmentGroup = "QUIZZES" | "EXAMS" | "ASSIGNMENTS" | "PROJECT";
@@ -19,6 +20,8 @@ export type Question = {
   correctAnswer?: boolean;
   possibleAnswers: string[];
   caseSensitive: boolean;
+  // OPEN_ENDED: plain text for instructors (and the AI), never for students.
+  gradingNotes?: string;
 };
 
 // Fields faculty and students both get.
@@ -53,7 +56,8 @@ export type StudentQuiz = QuizBase & {
   questionCount: number;
 };
 
-// A choice's _id, true/false, or the text typed into a blank.
+// A choice's _id, true/false, the text typed into a blank, or an open-ended
+// answer's HTML.
 export type Answer = string | boolean;
 export type SavedAnswer = { question: string; answer?: Answer | null };
 
@@ -82,14 +86,24 @@ export type ReviewQuestion = Omit<TakingQuestion, "choices"> & {
   correctAnswer?: boolean;
   possibleAnswers?: string[];
 };
-export type GradedAnswer = SavedAnswer & { correct?: boolean; points?: number };
+export type GradedAnswer = SavedAnswer & {
+  correct?: boolean; // the automatic verdict
+  autoPoints?: number; // what automatic grading gave
+  points?: number; // the points that count; none while awaiting grading
+  feedback?: string; // plain text from the instructor
+  aiAssisted?: boolean;
+  gradedBy?: string; // faculty only
+  gradedAt?: string; // faculty only
+};
 // A graded attempt: one just submitted, the last one, or a faculty preview.
-// A dropped attempt has only its score.
+// An attempt that can't be reviewed (see `reviewable`) has only its score.
 export type AttemptResult = {
   _id?: string;
   attemptNumber?: number;
   submittedAt?: string;
-  dropped?: boolean;
+  dropped?: boolean; // the quiz's questions changed since it started
+  reviewable?: boolean;
+  needsGrading?: boolean;
   score?: number; // none for ungraded surveys
   maxScore?: number;
   correctAnswersShown?: boolean;
@@ -103,7 +117,51 @@ export type AttemptSummary = {
   score?: number; // none for ungraded surveys
   maxScore?: number;
   submittedAt: string;
-  dropped: boolean;
+  needsGrading: boolean;
+  dropped: boolean; // the quiz's questions changed since it started
+  reviewable: boolean;
+};
+
+// Faculty grading.
+export type Person = {
+  _id: string;
+  firstName?: string;
+  lastName?: string;
+  username?: string;
+};
+// A student in the course, with the attempt that counts: their latest
+// submitted one.
+export type GradingRow = {
+  user: Person;
+  attempt: AttemptSummary | null;
+  inProgress: boolean;
+};
+// A submitted attempt in full: the questions it was taken with, answers
+// included, and every grading field.
+export type GradingAttempt = AttemptSummary & {
+  startedAt: string;
+  user: Person | null;
+  quizType: QuizType;
+  questions: Question[];
+  answers: GradedAnswer[];
+};
+// AI help for faculty. Nothing the AI returns is saved until faculty save it.
+export type AiStatus = { enabled: boolean };
+// An improved question: the same _id, type and points, with new text and
+// answers for its type.
+export type QuestionProposal = Pick<
+  Question,
+  "_id" | "type" | "points" | "title" | "question"
+> &
+  Partial<Question>;
+// Suggested points (none for ungraded surveys) and feedback for one answer.
+export type GradeSuggestion = { points?: number; feedback: string };
+// `points: null` goes back to the automatic points.
+export type Grade = {
+  question: string;
+  points?: number | null;
+  feedback?: string;
+  aiAssisted?: boolean;
 };
 export type AttemptStatus = {
   availability: Availability;
