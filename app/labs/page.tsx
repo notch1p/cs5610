@@ -28,6 +28,11 @@ export default function Home() {
           </Link>
         </li>
         <li>
+          <Link href="/labs/lab6" id="wd-lab6-link">
+            Lab6
+          </Link>
+        </li>
+        <li>
           <Link href="https://github.com/notch1p/cs5610" id="wd-github">
             GitHub Repo
           </Link>
