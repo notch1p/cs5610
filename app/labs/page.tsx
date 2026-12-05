@@ -47,7 +47,7 @@ export default function Home() {
         </li>
         <li>
           <Link
-            href="https://cs5610-server-qdhu.onrender.com"
+            href="https://cs5610-api.notch1p.xyz"
             id="wd-webdev-server-deployed"
           >
             webdev-server deployed on Render
